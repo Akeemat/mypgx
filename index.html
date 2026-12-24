@@ -16,6 +16,10 @@
     .error { color: #8a1f1f; }
     .muted { color: #444; }
     #qr { display: none; margin-top: 0.75rem; }
+    .pgx { border: 1px solid #c9d8ea; background: #f5f9fd; border-radius: 8px; padding: 0.5rem 1rem 0.8rem; }
+    .pgx h3 { font-size: 1rem; margin: 0.8rem 0 0.2rem; }
+    .pgx p { margin: 0.2rem 0; }
+    .pgx-safety { font-size: 0.9rem; color: #444; border-top: 1px solid #c9d8ea; margin-top: 0.8rem !important; padding-top: 0.5rem; }
   </style>
 </head>
 <body>
@@ -33,6 +37,12 @@
     <section id="record" hidden>
       <h2>Patient</h2>
       <p id="identity"></p>
+
+      <section id="pgx-card" class="pgx">
+        <h2>Your medicines and your genes</h2>
+        <div id="pgx"><p class="muted">Checking your current medicines…</p></div>
+        <p class="pgx-safety">This checks only a short list of medicines. It is not medical advice. Talk to your care team before making any change, and don't stop or change a medicine on your own.</p>
+      </section>
 
       <h2>Problems</h2>
       <ul id="problems"></ul>
@@ -64,6 +74,28 @@
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
 
+    // PGx reference list: medicines with CPIC gene–drug guidelines.
+    // Short demo list, checked against https://cpicpgx.org/guidelines/
+    // Medicines are matched by ingredient name (see README limitations).
+    var PGX_RULES = [
+      { drug: "clopidogrel",  genes: ["CYP2C19"],
+        plain: "A gene called CYP2C19 affects how well this medicine works for some people." },
+      { drug: "simvastatin",  genes: ["SLCO1B1"],
+        plain: "A gene called SLCO1B1 can affect the risk of muscle side effects from this medicine." },
+      { drug: "warfarin",     genes: ["CYP2C9", "VKORC1"],
+        plain: "Genes called CYP2C9 and VKORC1 can affect the right dose of this medicine." },
+      { drug: "codeine",      genes: ["CYP2D6"],
+        plain: "A gene called CYP2D6 affects how your body turns this medicine into its pain-relieving form." },
+      { drug: "tramadol",     genes: ["CYP2D6"],
+        plain: "A gene called CYP2D6 affects how your body turns this medicine into its pain-relieving form." },
+      { drug: "citalopram",   genes: ["CYP2C19"],
+        plain: "A gene called CYP2C19 affects how much of this medicine stays in your body." },
+      { drug: "escitalopram", genes: ["CYP2C19"],
+        plain: "A gene called CYP2C19 affects how much of this medicine stays in your body." },
+      { drug: "omeprazole",   genes: ["CYP2C19"],
+        plain: "A gene called CYP2C19 affects how quickly your body clears this medicine." }
+    ];
+
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
@@ -93,7 +125,8 @@
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
-        search(client, "Observation", id)
+        search(client, "Observation", id),
+        loadPgx(client, id)
       ]).then(function (rows) {
         summary = {
           patient: rows[0],
@@ -101,11 +134,126 @@
           allergies: rows[2],
           medications: rows[3],
           immunizations: rows[4],
-          results: rows[5]
+          results: rows[5],
+          pgx: rows[6]
         };
         return summary;
       });
     }
+
+    // ---------- PGx check (new feature) ----------
+
+    // 1. Ask the server for this patient's ACTIVE prescriptions only, so
+    //    current medicines are not cut off by the 20-item limit above.
+    // 2. Match them against PGX_RULES.
+    // 3. For each matched gene, search the patient's Observations for a result.
+    // A failed request is recorded as an error, never treated as "nothing found".
+    function loadPgx(client, id) {
+      return client.request("MedicationRequest?patient=" + encodeURIComponent(id) + "&status=active&_count=100")
+        .then(function (bundle) { return { meds: resources(bundle), error: null }; })
+        .catch(function (error) { return { meds: [], error: error }; })
+        .then(function (medResult) {
+          var matches = matchPgx(medResult.meds);
+          var genes = [];
+          matches.forEach(function (match) {
+            match.rule.genes.forEach(function (gene) {
+              if (genes.indexOf(gene) === -1) genes.push(gene);
+            });
+          });
+          return Promise.all(genes.map(function (gene) {
+            return client.request("Observation?patient=" + encodeURIComponent(id) + "&code:text=" + encodeURIComponent(gene) + "&_count=10")
+              .then(function (bundle) { return { gene: gene, items: resources(bundle), error: null }; })
+              .catch(function (error) { return { gene: gene, items: [], error: error }; });
+          })).then(function (geneResults) {
+            var byGene = {};
+            geneResults.forEach(function (result) { byGene[result.gene] = result; });
+            return {
+              medError: medResult.error,
+              activeCount: medResult.meds.length,
+              matches: matches,
+              genes: byGene
+            };
+          });
+        });
+    }
+
+    function resources(bundle) {
+      return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+    }
+
+    // Matches the ingredient name as a whole word, so "citalopram" does not
+    // also match "escitalopram". Repeated prescriptions are grouped together.
+    function matchPgx(meds) {
+      var matches = [];
+      PGX_RULES.forEach(function (rule) {
+        var pattern = new RegExp("\\b" + rule.drug + "\\b", "i");
+        var names = [];
+        meds.forEach(function (med) {
+          var name = medicationName(med);
+          if (pattern.test(name) && names.indexOf(name) === -1) names.push(name);
+        });
+        if (names.length) matches.push({ rule: rule, names: names });
+      });
+      return matches;
+    }
+
+    function showPgx(pgx) {
+      var box = document.getElementById("pgx");
+      box.textContent = "";
+
+      if (pgx.medError) {
+        addText(box, "p", "We couldn't load your current medicines, so we couldn't check them. This is not the same as having no medicines on the list.");
+        return;
+      }
+      if (!pgx.activeCount) {
+        addText(box, "p", "No current medicines were found in your record, so there was nothing to check. This doesn't confirm that you take no medicines.");
+        return;
+      }
+      if (!pgx.matches.length) {
+        addText(box, "p", "We checked your current prescriptions (" + pgx.activeCount + " found). " +
+          "None are on our short list of medicines with genetic testing guidelines.");
+        return;
+      }
+
+      addText(box, "p", pgx.matches.length + " of your current medicines " +
+        (pgx.matches.length === 1 ? "has" : "have") + " a genetic testing guideline.");
+
+      pgx.matches.forEach(function (match) {
+        addText(box, "h3", match.names[0]);
+        addText(box, "p", match.rule.plain);
+        var foundResult = false;
+        match.rule.genes.forEach(function (gene) {
+          var result = pgx.genes[gene];
+          if (!result || result.error) {
+            addText(box, "p", "We couldn't check your record for a " + gene + " test result.");
+          } else if (result.items.length) {
+            foundResult = true;
+            result.items.forEach(function (obs) { addText(box, "p", "Test result on file: " + geneResultLine(obs)); });
+          } else {
+            addText(box, "p", "No " + gene + " test result was found in your record. This doesn't mean the medicine will work normally for you. It means no result is on file here.");
+          }
+        });
+        addText(box, "p", foundResult
+          ? "Ask your care team what this result means for your medicine."
+          : "You could ask your care team whether genetic testing is right for you.");
+      });
+    }
+
+    function geneResultLine(obs) {
+      var value = codeText(obs.valueCodeableConcept) || obs.valueString ||
+        codeText((obs.interpretation || [])[0]) || "result recorded (see full report)";
+      var date = obs.effectiveDateTime || obs.issued || "";
+      return (codeText(obs.code) || "Genetic test") + ": " + value + (date ? " (" + date.slice(0, 10) + ")" : "");
+    }
+
+    function addText(parent, tag, text) {
+      var node = document.createElement(tag);
+      node.textContent = text;
+      parent.appendChild(node);
+      return node;
+    }
+
+    // ---------- end of PGx check ----------
 
     function search(client, type, patientId) {
       return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
@@ -130,6 +278,7 @@
       fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
+      showPgx(data.pgx);
     }
 
     function fillList(id, items, label) {
@@ -321,3 +470,4 @@
   </script>
 </body>
 </html>
+
