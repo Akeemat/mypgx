@@ -3,68 +3,136 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>MyPGx</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    #qr { display: none; margin-top: 0.75rem; }
-    .pgx { border: 1px solid #c9d8ea; background: #f5f9fd; border-radius: 8px; padding: 0.5rem 1rem 0.8rem; }
-    .pgx h3 { font-size: 1rem; margin: 0.8rem 0 0.2rem; }
+    :root {
+      --ink: #1f2a24; --muted: #5d6b63; --line: #e1e8e3; --bg: #f5f8f6;
+      --brand: #3f7d5c; --brand-dark: #2f6247; --brand-soft: #eaf5ee; --brand-line: #cfe5d6;
+      --warn: #8a1f1f;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    header.app { background: var(--brand-soft); border-bottom: 1px solid var(--brand-line); padding: 0.8rem 1.25rem; }
+    header.app .inner { max-width: 44rem; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    header.app h1 { margin: 0; font-size: 1.5rem; color: var(--brand-dark); }
+    header.app a { color: var(--brand-dark); font-weight: 600; text-decoration: none; }
+    header.app a:hover { text-decoration: underline; }
+    main { max-width: 44rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; margin-top: 1rem; scroll-margin-top: 4.5rem; }
+    .card h2 { font-size: 1.05rem; margin: 0 0 0.4rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+    .count { font-size: 0.85rem; font-weight: normal; color: var(--muted); }
+    .details { display: grid; grid-template-columns: 2fr 1fr 1.2fr 1fr; gap: 0.5rem 1.25rem; }
+    .details .label { display: block; font-size: 0.82rem; color: var(--muted); }
+    .details .value { display: block; font-weight: 600; }
+    @media (max-width: 520px) { .details { grid-template-columns: 1fr 1fr; } }
+    button.more { background: none; color: var(--brand-dark); border: 1px solid var(--brand-line); padding: 0.3rem 0.8rem; margin-top: 0.5rem; font-size: 0.9rem; }
+    button.more:hover { background: var(--brand-soft); }
+    ul.items li.extra { display: none; }
+    ul.items.expanded li.extra { display: flex; }
+    nav.sections { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 0.75rem 0 0.5rem; margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    nav.sections a { background: #fff; border: 1px solid var(--brand-line); color: var(--brand-dark); text-decoration: none; border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.92rem; }
+    nav.sections a:hover, nav.sections a:focus { background: var(--brand-soft); }
+    ul.items { list-style: none; margin: 0; padding: 0; }
+    ul.items li { padding: 0.45rem 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; }
+    ul.items li:first-child { border-top: none; }
+    ul.items li .detail { color: var(--muted); white-space: nowrap; font-size: 0.92rem; }
+    ul.items li.empty { color: var(--muted); font-style: italic; display: block; }
+    ul.items li.failed { color: var(--warn); display: block; }
+    .note { font-size: 0.88rem; color: var(--muted); margin: 0.6rem 0 0; }
+    .pgx { background: var(--brand-soft); border-color: var(--brand-line); }
+    .pgx h3 { font-size: 1rem; margin: 0.9rem 0 0.2rem; }
     .pgx p { margin: 0.2rem 0; }
-    .pgx-safety { font-size: 0.9rem; color: #444; border-top: 1px solid #c9d8ea; margin-top: 0.8rem !important; padding-top: 0.5rem; }
+    .pgx-safety { font-size: 0.88rem; color: var(--muted); border-top: 1px solid var(--brand-line); margin-top: 0.9rem !important; padding-top: 0.6rem; }
+    button { font: inherit; background: var(--brand); color: #fff; border: none; border-radius: 6px; padding: 0.55rem 1rem; cursor: pointer; }
+    button:hover { background: var(--brand-dark); }
+    a.button { display: inline-block; background: var(--brand); color: #fff; text-decoration: none; border-radius: 6px; padding: 0.55rem 1rem; }
+    textarea { font: inherit; font-size: 0.85rem; width: 100%; min-height: 5rem; margin-top: 0.5rem; }
+    .error { color: var(--warn); }
+    .muted { color: var(--muted); }
+    a.quiet { color: var(--brand-dark); }
+    .pgx .lead { font-weight: 600; }
+    #qr { display: none; margin-top: 0.75rem; }
   </style>
 </head>
 <body>
+  <header class="app">
+    <div class="inner">
+      <h1>MyPGx</h1>
+      <a href="./" id="sign-out" hidden>Sign Out</a>
+    </div>
+  </header>
   <main>
-    <h1>My summary</h1>
-
-    <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
+    <section id="signed-out" class="card">
+      <h2>Welcome</h2>
+      <p>Sign in to see your health summary.</p>
+      <p><a class="button" href="./launch.html">Sign In</a></p>
+      <p class="note"><em>Demo app: you'll sign in as a sample patient with synthetic data.</em></p>
+      <p class="note"><a class="quiet" href="./health.html">Health Check</a></p>
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <div class="card">
+        <h2>Patient Details</h2>
+        <div class="details">
+          <div><span class="label">Name</span><span class="value" id="detail-name"></span></div>
+          <div><span class="label">Gender</span><span class="value" id="detail-gender"></span></div>
+          <div><span class="label">Date of Birth</span><span class="value" id="detail-birth"></span></div>
+          <div><span class="label">Age</span><span class="value" id="detail-age"></span></div>
+        </div>
+      </div>
 
-      <section id="pgx-card" class="pgx">
-        <h2>Your medicines and your genes</h2>
-        <div id="pgx"><p class="muted">Checking your current medicines…</p></div>
-        <p class="pgx-safety">This checks only a short list of medicines. It is not medical advice. Talk to your care team before making any change, and don't stop or change a medicine on your own.</p>
-      </section>
+      <nav class="sections" aria-label="Sections">
+        <a href="#concerns-section">Health Concerns</a>
+        <a href="#medications-section">Medications</a>
+        <a href="#pgx-card">PGx Alerts</a>
+        <a href="#allergies-section">Allergies</a>
+        <a href="#results-section">Recent Lab Results</a>
+        <a href="#immunizations-section">Immunizations</a>
+        <a href="#share-section">Share</a>
+      </nav>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <div class="card" id="concerns-section">
+        <h2>Health Concerns <span class="count" id="problems-count"></span></h2>
+        <ul class="items" id="problems"></ul>
+      </div>
 
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
+      <div class="card" id="medications-section">
+        <h2>Medications <span class="count" id="medications-count"></span></h2>
+        <ul class="items" id="medications"></ul>
+      </div>
+
+      <div class="card pgx" id="pgx-card">
+        <h2>PGx Alerts</h2>
+        <div id="pgx"><p class="muted">Checking your current medications…</p></div>
+        <p class="pgx-safety">This checks only some medications and is not medical advice. Do not stop or change any medication without talking to your care team.</p>
+      </div>
+
+      <div class="card" id="allergies-section">
+        <h2>Allergies <span class="count" id="allergies-count"></span></h2>
+        <ul class="items" id="allergies"></ul>
+      </div>
+
+      <div class="card" id="results-section">
+        <h2>Recent Lab Results <span class="count" id="results-count"></span></h2>
+        <ul class="items" id="results"></ul>
+      </div>
+
+      <div class="card" id="immunizations-section">
+        <h2>Immunizations <span class="count" id="immunizations-count"></span></h2>
+        <ul class="items" id="immunizations"></ul>
+      </div>
+
+      <div class="card" id="share-section">
+        <h2>Share</h2>
+        <p class="muted">Generate a QR code at check-in so your care team can see your health summary.</p>
+        <p><button id="share" type="button">Create QR Code</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
-      </section>
-
-      <p><a href="./" id="sign-out">Sign out</a></p>
+      </div>
     </section>
 
     <p id="error" class="error" hidden></p>
@@ -79,21 +147,21 @@
     // Medicines are matched by ingredient name (see README limitations).
     var PGX_RULES = [
       { drug: "clopidogrel",  genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how well this medicine works for some people." },
+        plain: "A gene called CYP2C19 affects how well this medication works for some people." },
       { drug: "simvastatin",  genes: ["SLCO1B1"],
-        plain: "A gene called SLCO1B1 can affect the risk of muscle side effects from this medicine." },
+        plain: "A gene called SLCO1B1 can affect the risk of muscle side effects from this medication." },
       { drug: "warfarin",     genes: ["CYP2C9", "VKORC1"],
-        plain: "Genes called CYP2C9 and VKORC1 can affect the right dose of this medicine." },
+        plain: "Genes called CYP2C9 and VKORC1 can affect the right dose of this medication." },
       { drug: "codeine",      genes: ["CYP2D6"],
-        plain: "A gene called CYP2D6 affects how your body turns this medicine into its pain-relieving form." },
+        plain: "A gene called CYP2D6 affects how your body turns this medication into its pain-relieving form." },
       { drug: "tramadol",     genes: ["CYP2D6"],
-        plain: "A gene called CYP2D6 affects how your body turns this medicine into its pain-relieving form." },
+        plain: "A gene called CYP2D6 affects how your body turns this medication into its pain-relieving form." },
       { drug: "citalopram",   genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how much of this medicine stays in your body." },
+        plain: "A gene called CYP2C19 affects how much of this medication stays in your body." },
       { drug: "escitalopram", genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how much of this medicine stays in your body." },
+        plain: "A gene called CYP2C19 affects how much of this medication stays in your body." },
       { drug: "omeprazole",   genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how quickly your body clears this medicine." }
+        plain: "A gene called CYP2C19 affects how quickly your body clears this medication." }
     ];
 
     FHIR.oauth2.ready()
@@ -132,7 +200,9 @@
           patient: rows[0],
           problems: rows[1],
           allergies: rows[2],
-          medications: rows[3],
+          // Share current medicines (active, no repeats) when they loaded;
+          // otherwise fall back to the original list.
+          medications: rows[6].medError ? rows[3] : rows[6].meds,
           immunizations: rows[4],
           results: rows[5],
           pgx: rows[6]
@@ -169,6 +239,7 @@
             geneResults.forEach(function (result) { byGene[result.gene] = result; });
             return {
               medError: medResult.error,
+              meds: medResult.meds,
               activeCount: medResult.meds.length,
               matches: matches,
               genes: byGene
@@ -202,41 +273,48 @@
       box.textContent = "";
 
       if (pgx.medError) {
-        addText(box, "p", "We couldn't load your current medicines, so we couldn't check them. This is not the same as having no medicines on the list.");
+        addText(box, "p", "We couldn't load your current medications.");
         return;
       }
       if (!pgx.activeCount) {
-        addText(box, "p", "No current medicines were found in your record, so there was nothing to check. This doesn't confirm that you take no medicines.");
+        addText(box, "p", "No current medications were found in your record.");
         return;
       }
       if (!pgx.matches.length) {
-        addText(box, "p", "We checked your current prescriptions (" + pgx.activeCount + " found). " +
-          "None are on our short list of medicines with genetic testing guidelines.");
+        addText(box, "p", "We checked your " + pgx.activeCount + " current medication" + (pgx.activeCount === 1 ? "" : "s") +
+          ". None are on our list of medications affected by genes.");
         return;
       }
 
-      addText(box, "p", pgx.matches.length + " of your current medicines " +
-        (pgx.matches.length === 1 ? "has" : "have") + " a genetic testing guideline.");
+      addText(box, "p", pgx.matches.length + " of your medications may be affected by your genes.").className = "lead";
 
       pgx.matches.forEach(function (match) {
         addText(box, "h3", match.names[0]);
-        addText(box, "p", match.rule.plain);
+        addLabeled(box, "Why it matters:", match.rule.plain);
         var foundResult = false;
         match.rule.genes.forEach(function (gene) {
           var result = pgx.genes[gene];
           if (!result || result.error) {
-            addText(box, "p", "We couldn't check your record for a " + gene + " test result.");
+            addLabeled(box, "Your test:", "We couldn't check your record for a " + gene + " gene test result.");
           } else if (result.items.length) {
             foundResult = true;
-            result.items.forEach(function (obs) { addText(box, "p", "Test result on file: " + geneResultLine(obs)); });
+            result.items.forEach(function (obs) { addLabeled(box, "Your test:", geneResultLine(obs) + "."); });
           } else {
-            addText(box, "p", "No " + gene + " test result was found in your record. This doesn't mean the medicine will work normally for you. It means no result is on file here.");
+            addLabeled(box, "Your test:", "No " + gene + " gene test result on file yet.");
           }
         });
-        addText(box, "p", foundResult
-          ? "Ask your care team what this result means for your medicine."
-          : "You could ask your care team whether genetic testing is right for you.");
+        addLabeled(box, "What you can do:", foundResult
+          ? "Ask your care team what this result means for your medication."
+          : "Ask your care team whether a genetic test is right for you.");
       });
+    }
+
+    function addLabeled(parent, label, text) {
+      var p = document.createElement("p");
+      addText(p, "strong", label);
+      p.appendChild(document.createTextNode(" " + text));
+      parent.appendChild(p);
+      return p;
     }
 
     function geneResultLine(obs) {
@@ -255,46 +333,132 @@
 
     // ---------- end of PGx check ----------
 
+    // Returns the list of resources. If the request fails, the list is empty
+    // but marked "failed", so the page can say "couldn't load" instead of
+    // "none found". The IPS builder still receives an ordinary array.
     function search(client, type, patientId) {
       return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
         .then(function (bundle) {
           return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         })
-        .catch(function () { return []; });
+        .catch(function () {
+          var failed = [];
+          failed.failed = true;
+          return failed;
+        });
     }
+
+    var EMPTY_TEXT = {
+      problems: "No health concerns on file.",
+      medications: "No current medications on file. If you take any, let your care team know.",
+      allergies: "No allergies on file. If you have any, let your care team know.",
+      results: "No lab results on file.",
+      immunizations: "No immunizations on file. If you've had any, let your care team know."
+    };
 
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
       var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+      document.getElementById("sign-out").hidden = false;
+      document.getElementById("detail-name").textContent = formatName(patient);
+      document.getElementById("detail-gender").textContent = patient.gender
+        ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
+      document.getElementById("detail-birth").textContent = patient.birthDate || "Not recorded";
+      document.getElementById("detail-age").textContent = patient.birthDate ? formatAge(patient.birthDate) : "Not recorded";
+
+      // Current medicines come from the active-only search made for the PGx
+      // check, so old and repeated prescriptions are left out.
+      var current = data.pgx.medError ? failedList() : data.pgx.meds;
+      fillList("medications", current, function (item) { return [medicationName(item), ""]; });
+      fillList("allergies", data.allergies, allergyLine);
+      fillList("problems", data.problems, function (item) { return [codeText(item.code), statusText(item.clinicalStatus)]; });
+      fillList("results", newestFirst(data.results), resultLine);
+      fillList("immunizations", data.immunizations, function (item) { return [codeText(item.vaccineCode), shortDate(item.occurrenceDateTime)]; });
       showPgx(data.pgx);
     }
 
+    function failedList() {
+      var failed = [];
+      failed.failed = true;
+      return failed;
+    }
+
+    // label() returns [main text, detail]. Identical lines are shown once.
     function fillList(id, items, label) {
       var list = document.getElementById(id);
+      var count = document.getElementById(id + "-count");
       list.textContent = "";
-      if (!items.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "None recorded";
-        list.appendChild(empty);
+      if (items.failed) {
+        addText(list, "li", "We couldn't load this section. Please try again later.").className = "failed";
+        if (count) count.textContent = "";
+        addShowAll(list, 0);
         return;
       }
+      var seen = {};
+      var rows = [];
       items.forEach(function (item) {
+        var parts = label(item);
+        var key = parts[0] + "|" + parts[1];
+        if (!parts[0] || seen[key]) return;
+        seen[key] = true;
+        rows.push(parts);
+      });
+      if (count) count.textContent = rows.length ? rows.length + " total" : "";
+      if (!rows.length) {
+        addText(list, "li", EMPTY_TEXT[id] || "None found in this record.").className = "empty";
+        return;
+      }
+      rows.forEach(function (parts, index) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        if (index >= SHOW_FIRST) li.className = "extra";
+        addText(li, "span", parts[0]);
+        if (parts[1]) addText(li, "span", parts[1]).className = "detail";
         list.appendChild(li);
       });
+      addShowAll(list, rows.length);
+    }
+
+    // Long lists show the first few items, with a button to see the rest.
+    var SHOW_FIRST = 4;
+
+    function addShowAll(list, total) {
+      var old = list.parentNode.querySelector("button.more");
+      if (old) old.remove();
+      list.classList.remove("expanded");
+      if (total <= SHOW_FIRST) return;
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "more";
+      button.textContent = "Show All (" + total + ")";
+      button.addEventListener("click", function () {
+        var expanded = list.classList.toggle("expanded");
+        button.textContent = expanded ? "Show Fewer" : "Show All (" + total + ")";
+      });
+      list.parentNode.insertBefore(button, list.nextSibling);
+    }
+
+    function allergyLine(item) {
+      var reaction = ((item.reaction || [])[0] || {}).manifestation;
+      var detail = reaction ? codeText(reaction[0]) : statusText(item.clinicalStatus);
+      return [codeText(item.code), detail];
+    }
+
+    function statusText(codeable) {
+      var text = codeText(codeable);
+      return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+    }
+
+    function newestFirst(items) {
+      var sorted = items.slice().sort(function (a, b) {
+        return String(b.effectiveDateTime || b.issued || "").localeCompare(String(a.effectiveDateTime || a.issued || ""));
+      });
+      sorted.failed = items.failed;
+      return sorted;
+    }
+
+    function shortDate(value) {
+      return value ? String(value).slice(0, 10) : "";
     }
 
     // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
@@ -302,7 +466,7 @@
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      status.textContent = "Securing your summary…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -311,7 +475,7 @@
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(keyBytes);
 
-      status.textContent = "Hosting the encrypted file…";
+      status.textContent = "Preparing your link…";
       var created = await fetch("https://api.vaxx.link/api/shl", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -341,7 +505,7 @@
       box.hidden = false;
       box.value = viewer;
       await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
+      status.textContent = "Show this code at check-in, or copy the link below.";
     }
 
     function drawQr(text) {
@@ -426,12 +590,24 @@
 
     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      var value = valueText(resource);
+      if (!value && resource.component && resource.component.length) {
+        value = resource.component.map(function (part) {
+          return valueText(part);
+        }).filter(Boolean).join(" / ");
       }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+      return [value ? name + ": " + value : name, shortDate(resource.effectiveDateTime || resource.issued)];
+    }
+
+    function valueText(item) {
+      var quantity = item.valueQuantity;
+      if (quantity && quantity.value != null) {
+        var unit = quantity.unit === "mm[Hg]" ? "mmHg" : quantity.unit;
+        return (Math.round(quantity.value * 100) / 100) + (unit ? " " + unit : "");
+      }
+      if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
+      if (item.valueString) return item.valueString;
+      return "";
     }
 
     function formatName(patient) {
@@ -470,4 +646,3 @@
   </script>
 </body>
 </html>
-
