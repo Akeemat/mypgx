@@ -89,7 +89,7 @@
         <a href="#medications-section">Medications</a>
         <a href="#pgx-card">PGx Alerts</a>
         <a href="#allergies-section">Allergies</a>
-        <a href="#results-section">Recent Lab Results</a>
+        <a href="#results-section">Recent Labs and Vitals</a>
         <a href="#immunizations-section">Immunizations</a>
         <a href="#share-section">Share</a>
       </nav>
@@ -116,7 +116,7 @@
       </div>
 
       <div class="card" id="results-section">
-        <h2>Recent Lab Results <span class="count" id="results-count"></span></h2>
+        <h2>Recent Labs and Vitals <span class="count" id="results-count"></span></h2>
         <ul class="items" id="results"></ul>
       </div>
 
@@ -193,18 +193,21 @@
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
-        search(client, "Observation", id),
+        loadLabsAndVitals(client, id),
         loadPgx(client, id)
       ]).then(function (rows) {
+        // Each list is cleaned once here (repeats removed, labs newest first).
+        // The page AND the shared QR summary both use these same lists, so
+        // what the patient sees is exactly what gets shared.
         summary = {
           patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          // Share current medicines (active, no repeats) when they loaded;
-          // otherwise fall back to the original list.
-          medications: rows[6].medError ? rows[3] : rows[6].meds,
-          immunizations: rows[4],
-          results: rows[5],
+          problems: unique(rows[1], problemLine),
+          allergies: unique(rows[2], allergyLine),
+          // Current medicines only (active). If they couldn't load, the list
+          // is marked failed and nothing is shown or shared.
+          medications: rows[6].medError ? failedList() : unique(rows[6].meds, medicationLine),
+          immunizations: unique(rows[4], immunizationLine),
+          results: unique(newestFirst(rows[5]), resultLine),
           pgx: rows[6]
         };
         return summary;
@@ -247,6 +250,45 @@
           });
         });
     }
+
+    // Lab results and vital signs only. Surveys and social-history answers
+    // (for example screening questionnaires) are Observations too, but they
+    // are not labs and should not be shown or shared here.
+    var LAB_CATEGORIES = ["laboratory", "vital-signs"];
+
+    function loadLabsAndVitals(client, id) {
+      var base = "Observation?patient=" + encodeURIComponent(id) + "&category=" + LAB_CATEGORIES.join(",") + "&_count=50";
+      return client.request(base + "&_sort=-date")
+        .catch(function () { return client.request(base); })
+        .then(function (bundle) { return resources(bundle).filter(isLabOrVital); })
+        .catch(function () { return failedList(); });
+    }
+
+    function isLabOrVital(obs) {
+      return (obs.category || []).some(function (category) {
+        return (category.coding || []).some(function (coding) {
+          return LAB_CATEGORIES.indexOf(coding.code) !== -1;
+        });
+      });
+    }
+
+    // Keeps the first item for each distinct display line.
+    function unique(items, label) {
+      var seen = {};
+      var kept = items.filter(function (item) {
+        var parts = label(item);
+        var key = parts[0] + "|" + parts[1];
+        if (!parts[0] || seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
+      kept.failed = items.failed;
+      return kept;
+    }
+
+    function problemLine(item) { return [codeText(item.code), statusText(item.clinicalStatus)]; }
+    function medicationLine(item) { return [medicationName(item), ""]; }
+    function immunizationLine(item) { return [codeText(item.vaccineCode), shortDate(item.occurrenceDateTime)]; }
 
     function resources(bundle) {
       return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
@@ -352,7 +394,7 @@
       problems: "No health concerns on file.",
       medications: "No current medications on file. If you take any, let your care team know.",
       allergies: "No allergies on file. If you have any, let your care team know.",
-      results: "No lab results on file.",
+      results: "No labs or vital signs on file.",
       immunizations: "No immunizations on file. If you've had any, let your care team know."
     };
 
@@ -367,14 +409,12 @@
       document.getElementById("detail-birth").textContent = patient.birthDate || "Not recorded";
       document.getElementById("detail-age").textContent = patient.birthDate ? formatAge(patient.birthDate) : "Not recorded";
 
-      // Current medicines come from the active-only search made for the PGx
-      // check, so old and repeated prescriptions are left out.
-      var current = data.pgx.medError ? failedList() : data.pgx.meds;
-      fillList("medications", current, function (item) { return [medicationName(item), ""]; });
+      // Same lists that go into the shared QR summary.
+      fillList("problems", data.problems, problemLine);
+      fillList("medications", data.medications, medicationLine);
       fillList("allergies", data.allergies, allergyLine);
-      fillList("problems", data.problems, function (item) { return [codeText(item.code), statusText(item.clinicalStatus)]; });
-      fillList("results", newestFirst(data.results), resultLine);
-      fillList("immunizations", data.immunizations, function (item) { return [codeText(item.vaccineCode), shortDate(item.occurrenceDateTime)]; });
+      fillList("results", data.results, resultLine);
+      fillList("immunizations", data.immunizations, immunizationLine);
       showPgx(data.pgx);
     }
 
