@@ -65,7 +65,11 @@
     </div>
   </header>
   <main>
-    <section id="signed-out" class="card">
+    <section id="loading" class="card">
+      <p class="muted">Signing you in…</p>
+    </section>
+
+    <section id="signed-out" class="card" hidden>
       <h2>Welcome</h2>
       <p>Sign in to see your health summary.</p>
       <p><a class="button" href="./launch.html">Sign In</a></p>
@@ -168,6 +172,9 @@
       .then(loadSummary)
       .then(showSummary)
       .catch(function (error) {
+        // No active sign-in (or it failed): show the welcome card instead.
+        document.getElementById("loading").hidden = true;
+        document.getElementById("signed-out").hidden = false;
         if (cameBackFromAuth) showError(error);
       });
 
@@ -201,7 +208,7 @@
         // what the patient sees is exactly what gets shared.
         summary = {
           patient: rows[0],
-          problems: unique(rows[1], problemLine),
+          problems: unique(activeFirst(rows[1]), problemLine),
           allergies: unique(rows[2], allergyLine),
           // Current medicines only (active). If they couldn't load, the list
           // is marked failed and nothing is shown or shared.
@@ -286,7 +293,23 @@
       return kept;
     }
 
-    function problemLine(item) { return [codeText(item.code), statusText(item.clinicalStatus)]; }
+    function problemLine(item) { return [withoutTag(codeText(item.code)), statusText(item.clinicalStatus)]; }
+
+    // SNOMED names end with a tag such as "(disorder)" or "(finding)".
+    // Patients don't need it, so it is left off the page.
+    function withoutTag(text) {
+      return text.replace(/\s*\((disorder|finding|situation|procedure|event|morphologic abnormality|observable entity)\)$/i, "");
+    }
+
+    // Active concerns first, then everything else, keeping the original order.
+    function activeFirst(items) {
+      var isActive = function (item) {
+        return (((item.clinicalStatus || {}).coding || [])[0] || {}).code === "active";
+      };
+      var sorted = items.filter(isActive).concat(items.filter(function (item) { return !isActive(item); }));
+      sorted.failed = items.failed;
+      return sorted;
+    }
     function medicationLine(item) { return [medicationName(item), ""]; }
     function immunizationLine(item) { return [codeText(item.vaccineCode), shortDate(item.occurrenceDateTime)]; }
 
@@ -399,6 +422,7 @@
     };
 
     function showSummary(data) {
+      document.getElementById("loading").hidden = true;
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
       var patient = data.patient;
