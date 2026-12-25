@@ -151,21 +151,21 @@
     // Medicines are matched by ingredient name (see README limitations).
     var PGX_RULES = [
       { drug: "clopidogrel",  genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how well this medication works for some people." },
+        plain: "Variations in a gene called CYP2C19 can affect how well this medication works." },
       { drug: "simvastatin",  genes: ["SLCO1B1"],
-        plain: "A gene called SLCO1B1 can affect the risk of muscle side effects from this medication." },
+        plain: "Variations in a gene called SLCO1B1 can raise the risk of muscle side effects from this medication." },
       { drug: "warfarin",     genes: ["CYP2C9", "VKORC1"],
-        plain: "Genes called CYP2C9 and VKORC1 can affect the right dose of this medication." },
+        plain: "Variations in genes called CYP2C9 and VKORC1 can affect the right dose of this medication." },
       { drug: "codeine",      genes: ["CYP2D6"],
-        plain: "A gene called CYP2D6 affects how your body turns this medication into its pain-relieving form." },
+        plain: "Variations in a gene called CYP2D6 can affect how your body turns this medication into its pain-relieving form." },
       { drug: "tramadol",     genes: ["CYP2D6"],
-        plain: "A gene called CYP2D6 affects how your body turns this medication into its pain-relieving form." },
+        plain: "Variations in a gene called CYP2D6 can affect how your body turns this medication into its pain-relieving form." },
       { drug: "citalopram",   genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how much of this medication stays in your body." },
+        plain: "Variations in a gene called CYP2C19 can affect how much of this medication stays in your body." },
       { drug: "escitalopram", genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how much of this medication stays in your body." },
+        plain: "Variations in a gene called CYP2C19 can affect how much of this medication stays in your body." },
       { drug: "omeprazole",   genes: ["CYP2C19"],
-        plain: "A gene called CYP2C19 affects how quickly your body clears this medication." }
+        plain: "Variations in a gene called CYP2C19 can affect how quickly your body clears this medication." }
     ];
 
     FHIR.oauth2.ready()
@@ -347,11 +347,11 @@
       }
       if (!pgx.matches.length) {
         addText(box, "p", "We checked your " + pgx.activeCount + " current medication" + (pgx.activeCount === 1 ? "" : "s") +
-          ". None are on our list of medications affected by genes.");
+          ". None are on our list of medications affected by gene variations.");
         return;
       }
 
-      addText(box, "p", pgx.matches.length + " of your medications may be affected by your genes.").className = "lead";
+      addText(box, "p", pgx.matches.length + " of your medications may be affected by variations in your genes.").className = "lead";
 
       pgx.matches.forEach(function (match) {
         addText(box, "h3", match.names[0]);
