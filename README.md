@@ -147,4 +147,4 @@ MyPGx is a patient-facing SMART on FHIR app. It helps patients view their health
 
 ---
 
-Built from the HL7 Break the Code [SMART Patient App starter](https://github.com/samoanGuy7/smart-app-alt). Gene–drug list from [CPIC guidelines](https://cpicpgx.org/guidelines/).
+Built from the HL7 Break the Code [SMART Patient starter app](https://github.com/samoanGuy7/smart-app-alt). Gene–drug list from [CPIC guidelines](https://cpicpgx.org/guidelines/).
