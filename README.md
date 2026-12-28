@@ -4,6 +4,7 @@ MyPGx is a patient-facing SMART on FHIR app. It helps patients view their health
 
 - **Live app:** https://akeemat.github.io/mypgx/launch.html
 - **Repository:** https://github.com/Akeemat/mypgx
+- **Demo Video:** https://youtu.be/YGuaSdfCcm8
 
 ---
 
