@@ -24,7 +24,7 @@ MyPGx is a patient-facing SMART on FHIR app. It helps patients view their health
 2. On the **Patient Login** page, select a patient and click on **Login**. Any password is accepted for demonstration purposes.
 3. On the **Authorize App Launch** page, review the permissions and click **Approve**.
 4. A successful launch shows a page containing patient details, health concerns, medications, Pharmacogenomic (PGx) alerts, Allergies, Recent Labs and Vitals, Immunizations and Share sections.
-5. To see the shared health summary, scroll to **Share**, click **Create QR Code**, then open the link or scan the QR code. The SMART Health Link viewer shows the summary.
+5. To view the International Patient Summary, scroll to **Share**, click **Create QR Code**, then open the link or scan the QR code. The SMART Health Link viewer shows the summary.
 
 ---
 
